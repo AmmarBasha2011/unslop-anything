@@ -4097,11 +4097,20 @@ const rules = [
         if (/^unleash$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
         // An object key or destructured name needs a brace or a key colon, so `Dream, unleash, create.` is copy.
         if (m[0] === "unleash" && (/^\.[A-Za-z_$]/.test(after) || (/\{[^{}]*$/.test(before) && /[{,]\s*$/.test(before) && /^\s*[:,}]/.test(after)))) continue;
-        // `all-in-one` with a `/`, `.`, `-`, `_` or a letter or digit right before
-        // or after it sits inside a URL slug, class name, i18n key or CSS selector,
-        // so it is an identifier, not copy (#475). Only the hyphenated form can sit
-        // inside an identifier, so the space form ("all in one") is left alone.
-        if (/^all-in-one$/i.test(m[0]) && (/[/.\-_A-Za-z0-9]$/.test(before) || /^(?:[/\-_A-Za-z0-9]|\.\w)/.test(after))) continue;
+        // A phrase without a space that sits inside a URL slug, a file path, a class
+        // name, an i18n key or a CSS selector (`/images/seamless-bg.png`,
+        // `.cutting-edge {`, `cutting-edge-banner`) is an identifier, not copy (#475,
+        // #656). A leading `.` only makes it an identifier when a selector, a quoted
+        // key or a declaration follows, and a dot after the phrase is an identifier only
+        // before a lower-case name, so `Fast.Secure.Seamless.Simple.` stays copy.
+        // Phrases with a space ("all in one", "say goodbye to") cannot sit inside an
+        // identifier and are left alone.
+        if (
+          !/\s/.test(m[0]) &&
+          (/[/\-_A-Za-z0-9]$/.test(before) ||
+            (/\.$/.test(before) && /^\s*(?:$|[{,:;"'`)\]])/.test(after)) ||
+            /^(?:[/\-_A-Za-z0-9]|\.[a-z_$0-9])/.test(after))
+        ) continue;
         hits.push(m.index);
       }
       return hits;

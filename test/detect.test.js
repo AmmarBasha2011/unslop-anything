@@ -546,6 +546,31 @@ test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)",
   assert.deepStrictEqual(buzz("<p>Notes, tasks and chat, all-in-one. Free.</p>\n", "Hero.tsx"), [1]);
 });
 
+test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue #656)", () => {
+  // Issue #656: the #475 identifier check applies to every phrase without a space,
+  // not only to all-in-one: a file path, a URL slug, a class name or a CSS selector.
+  const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const quiet = [
+    '<img src="/images/seamless-pattern.png" alt="" />',
+    '.hero { background-image: url("/img/seamless-bg.png"); }',
+    '<a href="/blog/effortless-onboarding">Read the post</a>',
+    '<div className="cutting-edge-banner">New</div>',
+    '<img src="/images/all-in-one-pattern.png" alt="" />',
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(quiet, "Hero.tsx"), []);
+  assert.deepStrictEqual(buzz(".cutting-edge { padding: 8px; }\n", "hero.css"), []);
+  // Near misses in the same file still report: this is copy a user reads.
+  assert.deepStrictEqual(buzz([
+    "<p>Seamless sync across devices.</p>",
+    "<p>Effortlessly plan your week</p>",
+    "<h2>Cutting-edge tools, without the setup.</h2>",
+    "<p>Fast. Seamless.</p>",
+  ].join("\n") + "\n", "Copy.tsx"), [1, 2, 3, 4]);
+  // A leading dot is only an identifier before a selector or a quoted key.
+  assert.deepStrictEqual(buzz("<h2>Fast.Secure.Seamless.Simple.</h2>\n", "Hero.tsx"), [1]);
+  assert.deepStrictEqual(buzz('<p>{{ t("pricing.all-in-one") }}</p>\n', "page.html"), []);
+});
+
 test("ignore comments from before the rename still work", () => {
   const src = '// unslopovich-ignore oops-error\nconst a = "Oops";\nconst b = "Oops"; // unslopovich-ignore\nconst c = "Oops";\n';
   assert.deepStrictEqual(scanSource(src, "a.ts").map((f) => f.line), [4]);
