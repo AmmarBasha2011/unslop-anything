@@ -1515,12 +1515,18 @@ function hasGradientBindingAt(code, variable, index) {
 // Match messages inside log calls or error constructors still open at `index`.
 // Issue #473: a returned or rejected Error can carry an internal message too. Issue #457: Kotlin throw has no "new"; Timber is Android's logger.
 // A closed call leaves any following UI copy visible to the rule.
+// Issue #640: println and Swift's fatalError family never reach the user. A bare
+// error() throws only in Kotlin and a bare log() logs only in Dart; in JS both can be UI.
+const STACK_LOG_CALLS = {
+  kotlin: /(?<![\w$.])error\s*$/,
+  dart: /(?<![\w$.])(?:developer\.)?log\s*$/,
+};
 function insideLogCall(code, index, stack) {
   const lineStart = code.lastIndexOf("\n", index) + 1;
   let start = lineStart;
   for (let lines = 0; lines < 20 && start > 0; lines++) start = code.lastIndexOf("\n", start - 2) + 1;
   start = Math.max(start, Math.min(lineStart, index - 4000));
-  const calls = /(?:\b(?:console|logger|log|Log|Timber)\.\w+|\b(?:print|debugPrint|NSLog)|throw\s+(?:new\s+)?[\w$]+(?:\.[\w$]+)*|\bnew\s+[\w$]*Error)\s*$/;
+  const calls = /(?:\b(?:console|logger|log|Log|Timber)\.\w+|\b(?:print|println|debugPrint|NSLog|fatalError|preconditionFailure|assertionFailure)|throw\s+(?:new\s+)?[\w$]+(?:\.[\w$]+)*|\bnew\s+[\w$]*Error)\s*$/;
   const open = [];
   let quote = null;
   let escapes = true;
@@ -1538,7 +1544,10 @@ function insideLogCall(code, index, stack) {
       escapes = stack !== "dart" || !dartRawQuote(code, i);
     }
     else if (c === "/" && isRegexStart(code, i)) i = skipRegex(code, i) - 1;
-    else if (c === "(") open.push(calls.test(code.slice(Math.max(start, i - 60), i)));
+    else if (c === "(") {
+      const before = code.slice(Math.max(start, i - 60), i);
+      open.push(calls.test(before) || Boolean(STACK_LOG_CALLS[stack]?.test(before)));
+    }
     else if (c === ")") open.pop();
   }
   return open.includes(true);
@@ -2899,7 +2908,7 @@ const rules = [
     id: "back-gesture",
     family: "native-fit",
     severity: "noticeable",
-    stacks: ["swift", "js", "kotlin", "dart", "xml"],
+    stacks: ["swift", "js", "kotlin", "dart", "xml", "web"],
     message: "System back gesture disabled, hidden, or handled the deprecated way.",
     fix: "Keep edge-swipe back on iOS and predictive back on Android. Guard only real data loss (PopScope, OnBackPressedCallback, usePreventRemove) and say why.",
     find({ code, stack }) {
@@ -2908,12 +2917,24 @@ const rules = [
         // Issue #517: UIKit also hides the Back button through navigationItem.
         // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false/,
+        // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false|\bswipeBackEnabled\s*:\s*false\b/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
+        web: /\bswipeBackEnabled\s*:\s*false\b/,
       }[stack];
-      return [...matches(re, code)].map((m) => m.index);
+      const hits = [...matches(re, code)].map((m) => m.index);
+      // Issue #639: per outlet, swipeGesture false in JSX, Angular (also inline templates in .ts)
+      // and Vue/HTML. Only on Ionic's router outlet and nav; other components may share the name.
+      if (stack === "js" || stack === "web") {
+        const attribute = /(?<![\w-])(?:swipeGesture\s*=\s*\{\s*false\s*\}|\[swipeGesture\]\s*=\s*["']\s*false\s*["']|(?::|v-bind:)?swipe-gesture\s*=\s*["']\s*false\s*["'])/;
+        for (const m of matches(attribute, code)) {
+          if (/^(?:ion-router-outlet|ion-nav|IonRouterOutlet|IonNav)$/.test(ownerTagName(code, m.index) ?? "")) hits.push(m.index);
+        }
+        hits.sort((a, b) => a - b);
+      }
+      return hits;
     },
   },
   {
@@ -4058,11 +4079,11 @@ const rules = [
     stacks: null,
     message: "\"Oops\" or \"Something went wrong\": no cause, no next step.",
     fix: "Say what failed in the product's words and what the user can do: retry, check the connection, contact support.",
-    find({ code }) {
+    find({ code, stack }) {
       const hits = [];
       for (const m of matches(/\b(?:wh)?oops\b|something went wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
-        if (insideLogCall(code, m.index)) continue;
+        if (insideLogCall(code, m.index, stack)) continue;
         hits.push(m.index);
       }
       return hits;
@@ -4123,7 +4144,7 @@ const rules = [
     stacks: null,
     message: "A greeting spending prime screen space.",
     fix: "Use that space for what a returning user came to do.",
-    find({ code, file }) {
+    find({ code, file, stack }) {
       // Flag the greeting with or without "!": "Welcome back", "Welcome back,
       // Sarah", "Welcome back, {name}", "Welcome back!". Time-of-day greetings
       // ("Good morning", "Good afternoon", "Good evening", "Good ${timeOfDay}")
@@ -4158,7 +4179,7 @@ const rules = [
         // In ERB, `<%-` is a trimmed control tag.
         if (m[0].includes("<%-") && !/\.ejs$/i.test(file)) continue;
         // A greeting inside a log call is not shown to a returning user (#474).
-        if (insideLogCall(code, m.index)) continue;
+        if (insideLogCall(code, m.index, stack)) continue;
         hits.push(m.index);
       }
       return hits;
