@@ -569,6 +569,9 @@ test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue
   // A leading dot is only an identifier before a selector or a quoted key.
   assert.deepStrictEqual(buzz("<h2>Fast.Secure.Seamless.Simple.</h2>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz('<p>{{ t("pricing.all-in-one") }}</p>\n', "page.html"), []);
+  assert.deepStrictEqual(buzz('.hero { background-image: url("/img/seamless-bg.png"); }\n.seamless, .cutting-edge:hover { gap: 0; }\n', "hero.css"), []);
+  assert.deepStrictEqual(buzz('const superchargeButton = 1;\nconst flags = { superchargeMode: true };\n<div className="supercharge_banner">New</div>\n', "Flags.tsx"), []);
+  assert.deepStrictEqual(buzz("<p>Fast.Seamless, secure.</p>\n<p>Supercharged sync.</p>\n", "Hero.tsx"), [1, 2]);
 });
 
 test("ignore comments from before the rename still work", () => {

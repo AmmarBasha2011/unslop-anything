@@ -4129,7 +4129,8 @@ const rules = [
         if (
           !/\s/.test(m[0]) &&
           (/[/\-_A-Za-z0-9]$/.test(before) ||
-            (/\.$/.test(before) && /^\s*(?:$|[{,:;"'`)\]])/.test(after)) ||
+            /[_\d]|[a-z][A-Z]/.test(m[0]) ||
+            (/\.$/.test(before) && (/^\s*(?:$|[{"'`)\]])/.test(after) || (/^[a-z]/.test(m[0]) && /^\s*[,:;]/.test(after)))) ||
             /^(?:[/\-_A-Za-z0-9]|\.[a-z_$0-9])/.test(after))
         ) continue;
         hits.push(m.index);
