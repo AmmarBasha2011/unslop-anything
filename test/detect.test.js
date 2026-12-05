@@ -4441,10 +4441,14 @@ test("hover-scale reads Chakra UI and Panda CSS _hover transforms (issue #782)",
   // Panda's css({ ... }) writes the same key as a plain object key.
   assert.deepStrictEqual(lines('const card = css({ _hover: { transform: "scale(1.05)" } });\n'), [1]);
   assert.deepStrictEqual(lines('const lift = { _hover: { transform: "translateY(-0.25rem)" } };\n'), [1]);
+  // Quoted keys, and a qualifying function after another one in the value.
+  assert.deepStrictEqual(lines('const card = css({ "_hover": { "transform": "scale(1.05)" } });\n'), [1]);
+  assert.deepStrictEqual(lines('<Box _hover={{ transform: "rotate(3deg) scale(1.05)" }} />\n'), [1]);
 
   // A colour-only _hover, a scale under the limit, and a press-down stay quiet.
   assert.deepStrictEqual(lines('<Box _hover={{ bg: "gray.100" }} />\n'), []);
   assert.deepStrictEqual(lines('<Card _hover={{ transform: "scale(1.01)" }} />\n'), []);
+  assert.deepStrictEqual(lines('<Card _hover={{ transform: "translateY(-0px)" }} />\n'), []);
   assert.deepStrictEqual(lines('<Button _active={{ transform: "scale(0.96)" }} />\n'), []);
 });
 
