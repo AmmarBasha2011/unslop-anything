@@ -9299,6 +9299,8 @@ test("clickable-div reads Livewire's wire:click on a div (issue #781)", () => {
   assert.deepStrictEqual(rulesFor('<div role="button" tabindex="0" wire:click="open">x</div>\n'), []);
   // Other Livewire attributes are not click handlers.
   assert.deepStrictEqual(rulesFor('<div wire:model="name" wire:key="plan-1" wire:loading>x</div>\n'), []);
+  // An `href=` written inside another attribute's text does not exempt the anchor.
+  assert.deepStrictEqual(rulesFor('<a wire:click="open" title="Use href=/plans">x</a>\n'), ["clickable-div:1"]);
 });
 
 test("clickable-div ignores handler names inside quoted attribute values (issue #666)", () => {
