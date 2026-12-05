@@ -2541,6 +2541,17 @@ const rules = [
       // name can span lines (Inter\n Tight is Inter Tight), so its whitespace
       // is collapsed. --font-family is a custom property, not a declaration.
       for (const m of matches(/(?<![\w-])font-family\s*:\s*("[^"\n]*"|'[^'\n]*'|[^,;{}"'<>]*)/, code)) add(m[1].replace(/!\s*important\s*$/i, "").replace(/\s+/g, " "), m.index);
+      // The `font` shorthand carries the family after the size and the optional
+      // line-height: `font: italic 600 1rem/1.4 "Inter Variable", sans-serif` (#715).
+      // Without a size (`font: inherit`, `font: var(--font-body)`) it names no family.
+      // font-family, font-size and --font are not this declaration.
+      const sizeToken = "(?:[\\d.]+(?:px|pt|pc|em|rem|ex|ch|vw|vh|vmin|vmax|%|cm|mm|in|q)|xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|smaller|larger)";
+      const shorthandFamily = new RegExp(`(?:^|\\s)${sizeToken}(?:\\s*\\/\\s*[^\\s,]+)?\\s+(.+)$`, "i");
+      for (const m of matches(/(?<![\w-])font\s*:\s*((?:[^;{}<>"']|"[^"\n]*"|'[^'\n]*')*)/, code)) {
+        const size = shorthandFamily.exec(m[1].replace(/!\s*important\s*$/i, "").trim());
+        if (!size) continue;
+        add(size[1].split(",")[0], m.index);
+      }
       // A --font-* custom property (--font-display: "Fraunces") names a family the
       // page uses through var(). --font-family is excluded, as above, and so are
       // size, weight and similar tokens (--font-size-base: 16px) (#477).

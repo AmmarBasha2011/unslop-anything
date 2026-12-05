@@ -7289,6 +7289,29 @@ test("default-font counts Inter Variable and InterVariable as Inter (issue #575)
   assert.deepStrictEqual(linesFor('body { font-family: "Inter Variable", sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "a.css"), []);
 });
 
+test("default-font reads the family in a font shorthand (issue #715)", () => {
+  const linesFor = (src, file = "global.css") => scanSource(src, file).filter((f) => f.rule === "default-font").map((f) => f.line);
+  // The family comes after the size and the optional line-height, quoted or not.
+  assert.deepStrictEqual(linesFor('body {\n  font: 400 1rem/1.5 "Inter", system-ui, sans-serif;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px Inter, sans-serif;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: italic 600 1rem/1.4 "Inter Variable", sans-serif;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 600 120% InterVariable;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px/1.5 Inter;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 1rem Inter !important;\n}\n'), [2]);
+  // An inline style ends at its own closing quote, as font-family does.
+  assert.deepStrictEqual(linesFor('<p style="font: 16px Inter">x</p>\n'), [1]);
+  // A shorthand naming another family is a pairing, as a font-family is.
+  assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 "Fraunces", serif;\n}\nh1 { font-family: Inter; }\n'), []);
+  // No size, no family: a keyword or a var() names none.
+  assert.deepStrictEqual(linesFor('body {\n  font: inherit;\n}\n'), []);
+  assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 system-ui;\n}\n'), []);
+  assert.deepStrictEqual(linesFor('body {\n  font: var(--font-body);\n}\n'), []);
+  // font-size, font-weight and a --font custom property are not the shorthand.
+  assert.deepStrictEqual(linesFor('body {\n  font-size: 16px;\n}\n'), []);
+  assert.deepStrictEqual(linesFor('body {\n  font-weight: 600;\n}\n'), []);
+  assert.deepStrictEqual(linesFor('body {\n  --font: Inter;\n}\n'), []);
+});
+
 test("default-font reads the families in a Tailwind v3 fontFamily object (issue #564)", () => {
   const linesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "default-font").map((f) => f.line);
   // The families sit on line 7 of this config.
