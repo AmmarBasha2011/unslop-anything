@@ -7307,6 +7307,10 @@ test("default-font reads the family in a font shorthand (issue #715)", () => {
   assert.deepStrictEqual(linesFor('body {\n  font: 16px Inter,\n    sans-serif;\n}\n'), [2]);
   assert.deepStrictEqual(linesFor('body {\n  font: 16px Inter   Variable;\n}\n'), [2]);
   assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 "Fraunces",\n    serif;\n}\nh1 { font-family: Inter; }\n'), []);
+  // The line-height may be a function, and a quoted name keeps its own spacing, so
+  // "Inter   Variable" is not "Inter Variable".
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px/calc(1 + .2) Inter;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px "Inter   Variable";\n}\n'), []);
   // A shorthand naming another family is a pairing, as a font-family is.
   assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 "Fraunces", serif;\n}\nh1 { font-family: Inter; }\n'), []);
   // No size, no family: a keyword or a var() names none.

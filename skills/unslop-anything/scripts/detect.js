@@ -2546,7 +2546,8 @@ const rules = [
       // Without a size (`font: inherit`, `font: var(--font-body)`) it names no family.
       // font-family, font-size and --font are not this declaration.
       const sizeToken = "(?:[\\d.]+(?:px|pt|pc|em|rem|ex|ch|vw|vh|vmin|vmax|%|cm|mm|in|q)|xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|smaller|larger)";
-      const shorthandFamily = new RegExp(`(?:^|\\s)${sizeToken}(?:\\s*\\/\\s*[^\\s,]+)?\\s+([^\\n]+)`, "i");
+      // The line-height may be a function: font: 16px/calc(1 + .2) Inter.
+      const shorthandFamily = new RegExp(`(?:^|\\s)${sizeToken}(?:\\s*\\/\\s*(?:[^\\s,(]+(?:\\([^)]*\\))?))?\\s+([^\\n]+)`, "i");
       for (const m of matches(/(?<![\w-])font\s*:\s*((?:[^;{}<>"']|"[^"\n]*"|'[^'\n]*')*)/, code)) {
         const size = shorthandFamily.exec(m[1].replace(/!\s*important\s*$/i, "").trim());
         if (!size) continue;
@@ -2556,7 +2557,10 @@ const rules = [
         const rest = size[1].trim();
         const quote = rest[0] === '"' || rest[0] === "'" ? rest[0] : "";
         const close = quote ? rest.indexOf(quote, 1) : -1;
-        const family = (quote && close !== -1 ? rest.slice(0, close + 1) : quote ? rest : rest.split(",")[0].split('"')[0].split("'")[0]).replace(/\s+/g, " ").trim();
+        // A quoted name keeps its own spacing: "Inter   Variable" is not "Inter Variable".
+        const family = (quote && close !== -1
+          ? rest.slice(0, close + 1)
+          : (quote ? rest : rest.split(",")[0].split('"')[0].split("'")[0]).replace(/\s+/g, " ")).trim();
         if (family) add(family, m.index);
       }
       // A --font-* custom property (--font-display: "Fraunces") names a family the
