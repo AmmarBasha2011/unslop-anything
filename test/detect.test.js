@@ -4451,6 +4451,9 @@ test("hover-scale reads Chakra UI and Panda CSS _hover transforms (issue #782)",
   assert.deepStrictEqual(lines('<Box _hover={{ bg: "gray.100" }} />\n'), []);
   assert.deepStrictEqual(lines('<Card _hover={{ transform: "scale(1.01)" }} />\n'), []);
   assert.deepStrictEqual(lines('<Card _hover={{ transform: "translateY(-0px)" }} />\n'), []);
+  // A brace inside a quoted value does not open a nested object, so a sibling
+  // transform outside the hover object is not read as one.
+  assert.deepStrictEqual(lines(`const card = css({ _hover: { content: "'{'" }, transform: "scale(1.05)" });\n`), []);
   assert.deepStrictEqual(lines('<Button _active={{ transform: "scale(0.96)" }} />\n'), []);
 });
 
