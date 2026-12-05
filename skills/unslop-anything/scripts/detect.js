@@ -2550,7 +2550,9 @@ const rules = [
       // The line-height may be a function: font: 16px/calc(1 + .2) Inter.
       const shorthandFamily = new RegExp(`(?:^|\\s)${sizeToken}(?:\\s*\\/\\s*(?:[^\\s,(]+(?:\\([^)]*\\))?))?\\s+([^\\n]+)`, "i");
       for (const m of matches(/(?<![\w-])font\s*:\s*((?:[^;{}<>"']|"[^"\n]*"|'[^'\n]*')*)/, code)) {
-        const size = shorthandFamily.exec(m[1].replace(/!\s*important\s*$/i, "").trim());
+        const value = m[1].replace(/!\s*important\s*$/i, "").trim();
+        if (/^var\(/i.test(value)) continue;
+        const size = shorthandFamily.exec(value);
         if (!size) continue;
         // The first family only: a quoted name ends at its own quote, and an unquoted one
         // at a comma or at the quote that closes an inline style. Runs of spaces collapse,

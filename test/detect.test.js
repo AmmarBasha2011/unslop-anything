@@ -7388,6 +7388,8 @@ test("default-font reads the family in a font shorthand (issue #715)", () => {
   assert.deepStrictEqual(linesFor('body {\n  font: inherit;\n}\n'), []);
   assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 system-ui;\n}\n'), []);
   assert.deepStrictEqual(linesFor('body {\n  font: var(--font-body);\n}\n'), []);
+  assert.deepStrictEqual(linesFor('body { font: var(--body-font, 16px Inter); }\nh1 { font-family: Inter; }\n'), [2]);
+  assert.deepStrictEqual(linesFor('body { font: var(--body-font, 16px "Fraunces"); }\nh1 { font-family: Inter; }\n'), [2]);
   // font-size, font-weight and a --font custom property are not the shorthand.
   assert.deepStrictEqual(linesFor('body {\n  font-size: 16px;\n}\n'), []);
   assert.deepStrictEqual(linesFor('body {\n  font-weight: 600;\n}\n'), []);
