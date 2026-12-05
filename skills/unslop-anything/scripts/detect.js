@@ -4843,12 +4843,25 @@ const rules = [
       for (const m of matches(/<input\b/i, code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index + m[0].length, budget);
-        const tag = code
-          .slice(m.index, end === -1 ? undefined : end)
+        const raw = code.slice(m.index, end === -1 ? undefined : end);
+        const tag = raw
           .replace(/(?<![\w-])(?!type\b|value\b)[\w:@.-]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, "");
+        const type = /(?<![\w-])type\s*=\s*\{?\s*(["']?)(submit|button)\1(?![\w-])/i.exec(tag);
         if (
-          /(?<![\w-])type\s*=\s*\{?\s*(["']?)(?:submit|button)\1(?![\w-])/i.test(tag) &&
+          type &&
           /(?<![\w-])value\s*=\s*(?:\{\s*(["'`])(?:Submit|Click here|Tap here)\1\s*\}|(["'])(?:Submit|Click here|Tap here)\2|Submit(?=\s|\/?$))/i.test(tag)
+        ) {
+          hits.push(m.index);
+          continue;
+        }
+        // With no value at all, the browser draws its own "Submit" label, which is the
+        // same vague button as value="Submit" (issue #709). A value that is written or
+        // bound, a spread that may carry one, and type="button" (drawn blank) are not
+        // this element's default label, so they stay quiet.
+        if (
+          type && /^submit$/i.test(type[2]) &&
+          !/(?<![\w-])(?:\[value\]|v-bind:value|:value|value)(?=[\s=/>]|$)/i.test(raw) &&
+          !/\{\s*\.\.\./.test(raw)
         ) {
           hits.push(m.index);
         }

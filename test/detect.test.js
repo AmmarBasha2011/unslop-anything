@@ -1120,6 +1120,28 @@ test("vague-button reads the value of a submit or button input (issue #145)", ()
   assert.deepStrictEqual(lines("<input type=submit value=Submit/>\n"), [1]);
 });
 
+test("vague-button reports a submit input with no value at all (issue #709)", () => {
+  const lines = (src, file = "signup.html") => scanSource(src, file).filter((f) => f.rule === "vague-button").map((f) => f.line);
+  // With no value, the browser draws its own "Submit" label: the same vague button
+  // as value="Submit", which #145 reads.
+  assert.deepStrictEqual(lines('<form>\n  <input type="submit">\n</form>\n'), [2]);
+  assert.deepStrictEqual(lines('<input type=submit />\n'), [1]);
+  assert.deepStrictEqual(lines('<input type={"submit"} />\n', "Form.tsx"), [1]);
+  assert.deepStrictEqual(lines('<input\n  className="btn"\n  type="submit"\n/>\n', "Form.tsx"), [1]);
+  // A value that is written or bound, or a spread that may carry one, is not ours to judge.
+  assert.deepStrictEqual(lines('<input type="submit" value="Save address">\n'), []);
+  assert.deepStrictEqual(lines('<input type="submit" value={label} />\n', "Form.tsx"), []);
+  assert.deepStrictEqual(lines('<input type="submit" :value="label" />\n', "Form.vue"), []);
+  assert.deepStrictEqual(lines('<input type="submit" [value]="label" />\n', "form.component.html"), []);
+  assert.deepStrictEqual(lines('<input type="submit" {...props} />\n', "Form.tsx"), []);
+  assert.deepStrictEqual(lines('<input type="submit" value>\n'), []);
+  // type="button" is drawn blank rather than "Submit", and other types are not buttons.
+  assert.deepStrictEqual(lines('<input type="button">\n'), []);
+  assert.deepStrictEqual(lines('<input type="text">\n'), []);
+  // data-value is not the value attribute, so the label the browser draws is still "Submit".
+  assert.deepStrictEqual(lines('<input type="submit" data-value="Save address">\n'), [1]);
+});
+
 test("vague-button flags repeated vague link labels, counted per family (issue #407)", () => {
   const lines = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "vague-button").map((f) => f.line);
   // The issue's repro: two "Learn more" plus one "Read more" are the same
@@ -3273,7 +3295,9 @@ test("placeholder-label flags inputs that use a placeholder as their only label"
   // No placeholder, no finding; hidden and submit inputs need no label.
   assert.deepStrictEqual(rulesFor('<input type="email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input type="hidden" placeholder="token" />\n'), []);
-  assert.deepStrictEqual(rulesFor('<input type="submit" placeholder="Send" />\n'), []);
+  // A submit input takes no placeholder as its label, and one with no value is
+  // vague-button's finding instead (issue #709).
+  assert.deepStrictEqual(rulesFor('<input type="submit" placeholder="Send" />\n'), ["vague-button"]);
   assert.deepStrictEqual(rulesFor('<input type="search" placeholder="Search" aria-label="Search" />\n'), []);
   // An arrow function in an attribute does not end the tag early.
   assert.deepStrictEqual(rulesFor('<input placeholder="Email" onChange={() => setEmail(v)} />\n'), ["placeholder-label"]);
