@@ -1782,6 +1782,23 @@ test("slop-gradient reads only the gradient's own colors (issue #67)", () => {
   for (const [src, file, lines] of spread) assert.deepStrictEqual(gradientLines(src, file), lines, src);
 });
 
+test("gradient-text flags a color's .gradient in foregroundStyle (issue #788)", () => {
+  const rules = (src) => scanSource(src, "Paywall.swift", { kind: "mobile" }).map((f) => f.rule);
+  for (const style of [
+    ".blue.gradient",
+    "Color.accentColor.gradient",
+    "Color(\"Brand\").gradient",
+    "Color(hex: \"#7C3AED\").gradient",
+    "Color(.systemBlue).gradient",
+    ".white, .blue.gradient",
+  ]) {
+    assert.deepStrictEqual(rules(`Text("Pro")\n  .foregroundStyle(${style})\n`), ["gradient-text"], style);
+  }
+  assert.deepStrictEqual(rules('Text("Pro")\n  .foregroundStyle(.secondary)\n  .background(Color(hex: "#111").gradient)\n'), []);
+  assert.deepStrictEqual(rules('Text("Pro")\n  .foregroundStyle(.purple.gradient)\n').sort(), ["gradient-text", "slop-gradient"]);
+  assert.deepStrictEqual(rules("Circle()\n  .fill(.blue.gradient)\n  .background(.blue.gradient)\n"), []);
+});
+
 test("gradient-text flags text brushes only, not gradient backgrounds (issue #66)", () => {
   // Issue #66: a neutral gradient background has no text in it.
   const background = "Box(Modifier.background(brush = Brush.verticalGradient(listOf(Color.White, Color.LightGray))))\n";
