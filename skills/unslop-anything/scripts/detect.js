@@ -4624,8 +4624,8 @@ const rules = [
         });
         if (quoteStart !== -1) quoted.push([quoteStart, end === -1 ? code.length : end]);
         // onClick/onclick (React, HTML), onClick$ (Qwik), @click/v-on:click (Vue, Alpine),
-        // x-on:click (Alpine), on:click (Svelte) and (click) (Angular).
-        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
+        // x-on:click (Alpine), on:click (Svelte), wire:click (Livewire) and (click) (Angular).
+        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click|wire:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
         if (handlers.length === 0) continue;
         // Alpine's `.outside` (`.away` in Alpine 2) runs the handler on a click anywhere else,
         // to close a menu or modal: the element itself is not a click target (#637).
