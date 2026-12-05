@@ -1148,6 +1148,13 @@ test("vague-button reports a submit input with no value at all (issue #709)", ()
   assert.deepStrictEqual(lines('<input type="submit" placeholder="{...props}">\n'), [1]);
   // data-value is not the value attribute, so the label the browser draws is still "Submit".
   assert.deepStrictEqual(lines('<input type="submit" data-value="Save address">\n'), [1]);
+  assert.deepStrictEqual(lines('<input type="submit" value="Save address" data-value="Submit">\n'), []);
+  assert.deepStrictEqual(lines('<input type="submit" placeholder="value here" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input type="submit" title="{...props}" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input type={"submit" === mode ? "submit" : "button"} />\n', "Form.tsx"), []);
+  assert.deepStrictEqual(lines('<input type="submit" {value} />\n', "Form.svelte"), []);
+  assert.deepStrictEqual(lines('<input type="submit" v-bind="{ value: \'Save address\' }" />\n', "Form.vue"), []);
+  assert.deepStrictEqual(lines('<input type="submit" [attr.value]="label" />\n', "form.component.html"), []);
 });
 
 test("vague-button flags repeated vague link labels, counted per family (issue #407)", () => {

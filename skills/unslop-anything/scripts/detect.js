@@ -4865,7 +4865,7 @@ const rules = [
         // bound, Svelte's {value} shorthand, a spread or a v-bind object that may carry
         // one, and type="button" (drawn blank) are not this element's default label.
         const suppliesValue =
-          /(?<![\w-])(?:\[value\]|v-bind:value|:value|value|\{value\})(?=[\s=/>]|$)/i.test(bare) ||
+          /(?<![\w-])(?:\[(?:attr\.)?value\]|v-bind:value|:value|value|\{value\})(?=[\s=/>]|$)/i.test(bare) ||
           /(?<![\w-])v-bind(?=\s*=)/i.test(bare);
         if (typeValue && /^submit$/i.test(typeValue) && !suppliesValue && !/\{\s*\.\.\./.test(bare)) {
           hits.push(m.index);
