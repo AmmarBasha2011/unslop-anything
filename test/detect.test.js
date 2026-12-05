@@ -7497,6 +7497,16 @@ test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView 
   assert.deepStrictEqual(lines(`List {\n  ${row}}\n`), []);
 });
 
+test("unvirtualized-list reads every SwiftUI ScrollView head on a line the same way (issue #611)", () => {
+  const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
+  assert.deepStrictEqual(lines(`let a = ScrollView(); ScrollView {\n  ${row}}\n`), [1]);
+  assert.deepStrictEqual(lines(`let a = ScrollView(); ScrollView(.horizontal) {\n  ${row}}\n`), []);
+  assert.deepStrictEqual(lines(`SwiftUI.ScrollView {\n  ${row}}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView(.horizontal, showsIndicators: settings.ScrollView) {\n  ${row}}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView(showsIndicators: settings.ScrollView) {\n  ${row}}\n`), [1]);
+});
+
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
   const rules = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   const shadcn = 'function Skeleton({ className, ...props }) {\n  return <div data-slot="skeleton" className={cn("bg-accent animate-pulse rounded-md", className)} {...props} />\n}\n';

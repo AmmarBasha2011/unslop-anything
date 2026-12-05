@@ -3067,15 +3067,27 @@ const rules = [
       let spent = 0;
       if (stack === "swift") {
         // A ForEach straight inside ScrollView lays out in an implicit stack (issue #555).
-        // A `ScrollView` head stops at the next `ScrollView`: `[^{\n]*` ran to the end of a long line from every
-        // `ScrollView` on it before failing, so a line of them cost the square of its length (#611).
-        for (const m of matches(/\bScrollView\b(?:(?!\bScrollView\b)[^{\n])*\{\s*(VStack|ForEach)\b/, code)) {
+        // A head runs to the first `{` or newline, and every `ScrollView` before that stop gets the same
+        // answer, so the search resumes at the stop instead of rereading the line from each one (#611).
+        const head = /\bScrollView\b/g;
+        const stop = /[{\n]/g;
+        const body = /\{\s*(VStack|ForEach)\b/y;
+        for (let h; (h = head.exec(code)); ) {
           if (spent > SCAN_BUDGET) break;
-          if (m[1] === "ForEach" && /\.horizontal\b/.test(m[0])) continue;
-          const open = code.indexOf("{", m.index);
+          stop.lastIndex = head.lastIndex;
+          const s = stop.exec(code);
+          if (!s) break;
+          head.lastIndex = s.index;
+          if (s[0] !== "{") continue;
+          body.lastIndex = s.index;
+          const b = body.exec(code);
+          if (!b) continue;
+          head.lastIndex = body.lastIndex;
+          if (b[1] === "ForEach" && /\.horizontal\b/.test(code.slice(h.index, body.lastIndex))) continue;
+          const open = s.index;
           const close = closeOf(code, open);
           spent += close - open;
-          if (/\bForEach\b/.test(code.slice(open, close))) hits.push(m.index);
+          if (/\bForEach\b/.test(code.slice(open, close))) hits.push(h.index);
         }
       }
       if (stack === "kotlin") {
