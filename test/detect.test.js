@@ -1138,6 +1138,14 @@ test("vague-button reports a submit input with no value at all (issue #709)", ()
   // type="button" is drawn blank rather than "Submit", and other types are not buttons.
   assert.deepStrictEqual(lines('<input type="button">\n'), []);
   assert.deepStrictEqual(lines('<input type="text">\n'), []);
+  // A type built from an expression is not a static submit, and may render a blank button.
+  assert.deepStrictEqual(lines('<input type={"submit" === mode ? "submit" : "button"} />\n', "Form.tsx"), []);
+  // Svelte's {value} shorthand and Vue's v-bind object can supply the label too.
+  assert.deepStrictEqual(lines('<input type="submit" {value} />\n', "Form.svelte"), []);
+  assert.deepStrictEqual(lines('<input type="submit" v-bind="{ value: label }" />\n', "Form.vue"), []);
+  // Quoted text is not an attribute: a placeholder saying "value", or holding a spread, is neither.
+  assert.deepStrictEqual(lines('<input type="submit" placeholder="value here">\n'), [1]);
+  assert.deepStrictEqual(lines('<input type="submit" placeholder="{...props}">\n'), [1]);
   // data-value is not the value attribute, so the label the browser draws is still "Submit".
   assert.deepStrictEqual(lines('<input type="submit" data-value="Save address">\n'), [1]);
 });
