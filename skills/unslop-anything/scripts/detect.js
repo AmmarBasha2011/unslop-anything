@@ -1794,6 +1794,29 @@ function callEnd(text, open, from = open, budget) {
   return eol < 0 ? text.length : eol;
 }
 
+/**
+ * The `cn(...)` / `clsx(...)` calls of a file as `[open, end]` pairs, outermost only: a Tailwind class string can
+ * carry its gradient stops, its focus style or its motion variant in another string of the same call. One pass
+ * per rule, so a file of such strings no longer pays for the prefix before every match (#616, #615).
+ */
+function tailwindCallScopes(code) {
+  const calls = [];
+  const budget = { spent: 0 };
+  for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code)) {
+    if (calls.length && c.index < calls[calls.length - 1][1]) continue;
+    if (budget.spent > SCAN_BUDGET) break;
+    const open = c.index + c[0].length - 1;
+    calls.push([open, callEnd(code, open, open, budget)]);
+  }
+  return calls;
+}
+
+/** The call in `scopes` that holds `index`, or null. `state.next` walks forward as the matches ascend. */
+function callHolding(scopes, index, state) {
+  while (state.next < scopes.length && scopes[state.next][1] <= index) state.next++;
+  return state.next < scopes.length && scopes[state.next][0] < index ? scopes[state.next] : null;
+}
+
 // The part of `rest` (the text after a gradient's constructor) during which
 // `variable` still holds that gradient: up to the end of the enclosing block,
 // or up to the variable's next assignment. A declaration of the same name in a
@@ -2320,19 +2343,15 @@ const rules = [
         for (const m of matches(/(?<![\w.])(?:Color)?\.(?:purple|indigo|violet|pink|magenta|fuchsia)\.gradient\b/, code)) hits.push(m.index);
       }
       // Tailwind: bg-gradient-to-r from-violet-600 to-fuchsia-500, and v4's bare bg-radial / bg-conic.
+      // The stops may sit in another string of the same cn(...) / clsx(...) call, so the calls are found once
+      // for the whole file and the outermost one that holds the string is taken (#616).
+      let twCalls = null;
+      const twState = { next: 0 };
       for (const m of matches(/["'`][^"'`\n]*\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
-        // The stops may sit in another string of the same cn(...) / clsx(...) call.
         let scope = m[0];
-        const from = Math.max(0, m.index - 400);
-        for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code.slice(0, m.index))) {
-          const open = c.index + c[0].length - 1;
-          const close = callEnd(code, open, m.index + m[0].length);
-          // The outermost call that holds the string: a nested clsx(...) keeps the outer stops.
-          if (close > m.index) {
-            scope = code.slice(open, close);
-            break;
-          }
-        }
+        twCalls ??= tailwindCallScopes(code);
+        const call = callHolding(twCalls, m.index, twState);
+        if (call) scope = code.slice(call[0], call[1]);
         // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
         const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
         if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope) || [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue)) hits.push(m.index);
@@ -3706,18 +3725,10 @@ const rules = [
       // skeleton pulses are loading states, like decorative-pulse.
       // The variant may sit in another string of the same cn(...) call, the
       // outermost one (#655). The calls are found once for all strings.
-      const calls = [];
-      const budget = { spent: 0 };
-      for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code)) {
-        if (calls.length && c.index < calls[calls.length - 1][1]) continue;
-        if (budget.spent > SCAN_BUDGET) break;
-        const open = c.index + c[0].length - 1;
-        calls.push([open, callEnd(code, open, open, budget)]);
-      }
-      let next = 0;
+      const calls = tailwindCallScopes(code);
+      const callState = { next: 0 };
       for (const m of matches(/["'`][^"'`\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])[^"'`\n]*["'`]/, code)) {
-        while (next < calls.length && calls[next][1] <= m.index) next++;
-        const call = next < calls.length && calls[next][0] < m.index ? calls[next] : null;
+        const call = callHolding(calls, m.index, callState);
         if (call && call[2] === undefined) call[2] = /\bmotion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
         if (call ? call[2] : /\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
@@ -4119,24 +4130,18 @@ const rules = [
     fix: "Keep a visible :focus-visible style in the palette: a 2px outline or ring with an offset.",
     find({ code, stack }) {
       const hits = [];
+      const calls = tailwindCallScopes(code);
+      const callState = { next: 0 };
       // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
       // like `outline-none` does (#283).
       for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         let around = m[0];
-        // No distance cap: a long cn(...) call may start far before the
-        // matched string. A call closed before the match is a separate call,
-        // so the close check below still keeps its classes out.
-        for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code.slice(0, m.index))) {
-          const open = c.index + c[0].length - 1;
-          const close = callEnd(code, open);
-          // The outermost call that holds the string: a nested clsx(...) keeps the outer scope.
-          if (close > m.index) {
-            around = code.slice(open, close);
-            break;
-          }
-        }
+        // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
+        // the match is a separate call, so the end check keeps its classes out (#615).
+        const call = callHolding(calls, m.index, callState);
+        if (call) around = code.slice(call[0], call[1]);
         if (around === m[0]) {
           const lt = code.lastIndexOf("<", m.index);
           const name = lt === -1 ? null : /^<[A-Za-z][\w:.-]*/.exec(code.slice(lt, lt + 80));
