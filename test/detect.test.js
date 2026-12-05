@@ -7298,8 +7298,15 @@ test("default-font reads the family in a font shorthand (issue #715)", () => {
   assert.deepStrictEqual(linesFor('body {\n  font: 600 120% InterVariable;\n}\n'), [2]);
   assert.deepStrictEqual(linesFor('body {\n  font: 16px/1.5 Inter;\n}\n'), [2]);
   assert.deepStrictEqual(linesFor('body {\n  font: 1rem Inter !important;\n}\n'), [2]);
-  // An inline style ends at its own closing quote, as font-family does.
+  // An inline style ends at its own closing quote, as font-family does, even with another
+  // attribute right behind it.
   assert.deepStrictEqual(linesFor('<p style="font: 16px Inter">x</p>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<p style="font: 16px Inter" class="lead">x</p>\n'), [1]);
+  // The rest of the shorthand may wrap onto the next line, and a run of spaces inside a
+  // family name is the same family.
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px Inter,\n    sans-serif;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 16px Inter   Variable;\n}\n'), [2]);
+  assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 "Fraunces",\n    serif;\n}\nh1 { font-family: Inter; }\n'), []);
   // A shorthand naming another family is a pairing, as a font-family is.
   assert.deepStrictEqual(linesFor('body {\n  font: 1rem/1.5 "Fraunces", serif;\n}\nh1 { font-family: Inter; }\n'), []);
   // No size, no family: a keyword or a var() names none.
