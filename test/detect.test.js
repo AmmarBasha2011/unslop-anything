@@ -1505,6 +1505,17 @@ test("transition-all stops at the quote that ends a CSS-in-JS value", () => {
   assert.deepStrictEqual(scanSource(singleQuoted, "a.tsx").map((f) => f.rule), ["transition-all"]);
 });
 
+test("transition-all flags Tailwind's arbitrary transition-[all] and lists holding all (issue #978)", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[all] duration-300">Save address</button>;\n'), ["transition-all"]);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[color,all] duration-300">Save address</button>;\n'), ["transition-all"]);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="hover:transition-[all,opacity]">Save address</button>;\n'), ["transition-all"]);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[opacity,transform] duration-300">Save address</button>;\n'), []);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[background-color] duration-300">Save address</button>;\n'), []);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[all-sorts] duration-300">Save address</button>;\n'), []);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition duration-300">Save address</button>;\n'), []);
+});
+
 test("transition-all flags a shorthand that names no property, since it defaults to all", () => {
   const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".card {\n  transition: 0.3s ease;\n}\n"), ["transition-all"]);
