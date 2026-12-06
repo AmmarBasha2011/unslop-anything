@@ -4455,6 +4455,12 @@ test("hover-scale reads Chakra UI and Panda CSS _hover transforms (issue #782)",
   // transform outside the hover object is not read as one.
   assert.deepStrictEqual(lines(`const card = css({ _hover: { content: "'{'" }, transform: "scale(1.05)" });\n`), []);
   assert.deepStrictEqual(lines('<Button _active={{ transform: "scale(0.96)" }} />\n'), []);
+  // A responsive object value for transform is read too (Chakra and Panda both accept it).
+  assert.deepStrictEqual(lines('<Box _hover={{ transform: { base: "scale(1.05)" } }} />\n'), [1]);
+  assert.deepStrictEqual(lines('const card = css({ _hover: { transform: { md: "translateY(-4px)" } } });\n'), [1]);
+  // Still quiet when the responsive value is under the limit.
+  assert.deepStrictEqual(lines('<Box _hover={{ transform: { base: "scale(1.01)" } }} />\n'), []);
+  assert.deepStrictEqual(lines('<Box _hover={{ transform: { base: "translateY(0px)" } }} />\n'), []);
 });
 
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
