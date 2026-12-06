@@ -1516,6 +1516,9 @@ test("transition-all flags Tailwind's arbitrary transition-[all] and lists holdi
   assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition duration-300">Save address</button>;\n'), []);
   assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[color,_all]">Save address</button>;\n'), ["transition-all"]);
   assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[opacity" title=",all]">Save address</button>;\n'), []);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[all,var(--props)]">Save address</button>;\n'), ["transition-all"]);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[var(--props),all]">Save address</button>;\n'), ["transition-all"]);
+  assert.deepStrictEqual(rulesFor('export const A = () => <button className="transition-[var(--props)]">Save address</button>;\n'), []);
 });
 
 test("transition-all flags a shorthand that names no property, since it defaults to all", () => {
