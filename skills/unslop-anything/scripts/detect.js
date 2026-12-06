@@ -4660,13 +4660,14 @@ const rules = [
       // an array containing `"all"` (#650).
       // Tailwind's arbitrary `transition-[all]` and lists holding `all`, like
       // `transition-[color,all]`, compile to `transition-property: all` (#978).
-      // An item stops at a comma, bracket, quote or space, so the scan cannot
-      // run past the class value, and `all` has to be a whole item. Items may
-      // hold `var(...)` too, as in `transition-[all,var(--props)]`. `_?` covers
-      // Tailwind's underscore-for-space escape, as in `transition-[color,_all]`.
-      // Item count and item length are capped, so an unclosed `transition-[`
-      // costs a fixed amount per start instead of scanning the whole file.
-      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?:[^,\]\s"'`]{1,64},){0,15}_?all(?:_?,(?:[^,\]\s"'`]{1,64})){0,15}\]|transition(?:-property|Property)?\s*(?:=["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
+      // The class value has to be closed within 500 characters, and `all` has
+      // to start an item (`(?<![^,\[])`), so `transition-[all-sorts]` and
+      // `transition-[background-color]` stay quiet while `transition-[all]`,
+      // `transition-[color,all]` and `transition-[all,var(--props)]` do not.
+      // `_?` covers Tailwind's underscore-for-space escape, as in
+      // `transition-[color,_all]`. Every step is bounded by the 500-character
+      // value, so an unclosed `transition-[` cannot scan to the end of the file.
+      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|transition(?:-property|Property)?\s*(?:=["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
       return first.done ? [] : [first.value.index];
     },
   },
